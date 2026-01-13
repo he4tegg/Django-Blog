@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Post Content -->
+        <article class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h1 class="card-title">{{ post.title }}</h1>
+                <div class="mb-3">
+                    <span class="text-muted">
+                        <i class="bi bi-person"></i> {{ post.author.username }}
+                    </span>
+                    <span class="text-muted ms-3">
+                        <i class="bi bi-calendar"></i> {{ post.created_at|date:"F j, Y" }}
+                    </span>
+                    {% if post.updated_at != post.created_at %}
+                    <span class="text-muted ms-3">
+                        <i class="bi bi-pencil"></i> Updated: {{ post.updated_at|date:"F j, Y" }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                <!-- Rating Display -->
+                <div class="mb-3">
+                    <span class="badge bg-warning text-dark fs-6">
+                        <i class="bi bi-star-fill"></i> {{ post.average_rating }} / 5.0
+                    </span>
+                                        <span class="text-muted ms-2">({{ post.ratings.count }} rating{{ post.ratings.count|pluralize }})</span>
+                </div>
+
+                <hr>
+                <div class="post-content">
+                    {{ post.content|linebreaks }}
+                </div>
+
+                <!-- Edit/Delete buttons for author -->
+                {% if user == post.author %}
+                <hr>
+                <div class="btn-group" role="group">
+                    <a href="{% url 'post-update' post.slug %}" class="btn btn-warning">
+                        <i class="bi bi-pencil"></i> Edit
+                    </a>
+                    <a href="{% url 'post-delete' post.slug %}" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Delete
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+
+        <!-- Rating Section -->
+        {% if user.is_authenticated %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Rate this Post</h5>
+                <form method="POST" action="{% url 'add-rating' post.slug %}" id="ratingForm">
+                    {% csrf_token %}
+                    <div class="rating-stars mb-3">
+                        {% for i in "12345" %}
+                        <i class="bi bi-star{% if forloop.counter <= user_rating %}-fill{% endif %} star-icon"
+                            data-rating="{{ forloop.counter }}"
+                            style="font-size: 2rem; cursor: pointer; color: #ffc107;"></i>
+                        {% endfor %}
+                    </div>
+                    <input type="hidden" name="score" id="ratingScore" value="{{ user_rating }}">
+                    <button type="submit" class="btn btn-primary" id="submitRating" style="display:none;">
+                        Submit Rating
+                    </button>
+                </form>
+                <p class="text-muted small mb-0">
+                    {% if user_rating %}
+                    Your current rating: {{ user_rating }} star{{ user_rating|pluralize }}
+                    {% else %}
+                    Click on stars to rate
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Comments Section -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-chat-left-text"></i> Comments ({{ post.comments.count }})
+                </h5>
+                <hr>
+
+                <!-- Comment Form -->
+                {% if user.is_authenticated %}
+                <form method="POST" action="{% url 'add-comment' post.slug %}" class="mb-4">
+                    {% csrf_token %}
+                    {{ comment_form.as_p }}
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send"></i> Post Comment
+                    </button>
+                </form>
+                {% else %}
+                <div class="alert alert-info">
+                    <a href="{% url 'login' %}">Login</a> to post comments
+                </div>
+                {% endif %}
+
+                <!-- Comments List -->
+                {% for comment in post.comments.all %}
+                <div class="card mb-3 bg-light">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2">
+                            <i class="bi bi-person-circle"></i> {{ comment.author.username }}
+                            <small class="text-muted ms-2">{{ comment.created_at|date:"F j, Y - H:i" }}</small>
+                        </h6>
+                        <p class="card-text">{{ comment.content }}</p>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted">No comments yet. Be the first to comment!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title">About the Author</h5>
+                <p class="card-text">
+                    <i class="bi bi-person-circle"></i> {{ post.author.username }}
+                </p>
+                <p class="card-text small text-muted">
+                    {{ post.author.posts.count }} post{{ post.author.posts.count|pluralize }}
+                </p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Actions</h5>
+                <a href="{% url 'post-list' %}" class="btn btn-outline-primary w-100 mb-2">
+                    <i class="bi bi-arrow-left"></i> Back to Posts
+                </a>
+                {% if user.is_authenticated %}
+                <a href="{% url 'post-create' %}" class="btn btn-outline-success w-100">
+                    <i class="bi bi-plus-circle"></i> Create New Post
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const stars = document.querySelectorAll('.star-icon');
+        const ratingScore = document.getElementById('ratingScore');
+        const submitRating = document.getElementById('submitRating');
+        const ratingForm = document.getElementById('ratingForm');
+
+        stars.forEach(star => {
+            star.addEventListener('click', function () {
+                const rating = this.getAttribute('data-rating');
+                ratingScore.value = rating;
+
+                // Update star display
+                stars.forEach((s, index) => {
+                    if (index < rating) {
+                        s.classList.remove('bi-star');
+                        s.classList.add('bi-star-fill');
+                    } else {
+                        s.classList.remove('bi-star-fill');
+                        s.classList.add('bi-star');
+                    }
+                });
+
+                // Auto-submit the form
+                ratingForm.submit();
+            });
+
+            // Hover effect
+            star.addEventListener('mouseenter', function () {
+                const rating = this.getAttribute('data-rating');
+                stars.forEach((s, index) => {
+                    if (index < rating) {
+                        s.style.opacity = '1';
+                    } else {
+                        s.style.opacity = '0.5';
+                    }
+                });
+            });
+
+            star.addEventListener('mouseleave', function () {
+                stars.forEach(s => s.style.opacity = '1');
+            });
+        });
+    });
+</script>
+{% endblock %}
